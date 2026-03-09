@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Modelowanie 3D</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #101217; overflow: hidden; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .panel {
+      position: fixed;
+      left: 12px;
+      top: 12px;
+      bottom: 12px;
+      width: 340px;
+      overflow: auto;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      font: 12px/1.35 system-ui;
+      backdrop-filter: blur(6px);
+    }
+    .section { margin: 8px 0 14px; padding: 8px; border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; }
+    .light-config { display: none; }
+    .light-config.active { display: block; }
+    .section h3 { margin: 0 0 8px; font-size: 12px; font-weight: 700; }
+    .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+    .row label { width: 84px; opacity: 0.9; }
+    input, select, button {
+      flex: 1;
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      padding: 6px 8px;
+      outline: none;
+    }
+    select {
+      color-scheme: dark;
+    }
+    select option {
+      color: #f1f5ff;
+      background: #0f1420;
+      border-bottom: 1px solid #273044;
+    }
+    select option:checked {
+      background: #2a5fb8;
+      color: #fff;
+    }
+    select option:hover {
+      background: #1a2640;
+      color: #fff;
+    }
+    input[type="range"] { padding: 0; }
+    button { flex: 0; cursor: pointer; }
+    .small { opacity: 0.8; font-size: 11px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <!-- Główny obszar renderowania WebGL -->
+  <canvas id="c"></canvas>
+
+  <!-- Panel sterowania sceną, obiektami, materiałami i światłami -->
+  <div class="panel">
+    <div><b>Modelowanie 3D</b></div>
+
+    <!-- Wybór i zarządzanie obiektami na scenie -->
+    <div class="section">
+      <h3>Obiekty</h3>
+      <div class="row">
+        <label>Dodaj</label>
+        <select id="addType">
+          <option value="cube">Sześcian</option>
+          <option value="sphere">Sfera</option>
+          <option value="cone">Stożek</option>
+          <option value="cylinder">Walec</option>
+        </select>
+        <button id="btnAdd">+</button>
+      </div>
+      <div class="row">
+        <label>Obiekt</label>
+        <select id="objectList"></select>
+        <button id="btnDel">Usuń</button>
+      </div>
+      <div class="row">
+        <label>Tryb</label>
+        <select id="renderMode">
+          <option value="solid">Oświetlenie</option>
+          <option value="wire">Siatka</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Parametry materiału i tekstury aktywnego obiektu -->
+    <div class="section">
+      <h3>Transformacja obiektu</h3>
+      <div class="row"><label>Pozycja X</label><input id="obj_px" type="range" min="-8" max="8" step="0.01" value="0"></div>
+      <div class="row"><label>Pozycja Y</label><input id="obj_py" type="range" min="-8" max="8" step="0.01" value="0"></div>
+      <div class="row"><label>Pozycja Z</label><input id="obj_pz" type="range" min="-8" max="8" step="0.01" value="0"></div>
+      <div class="row"><label>Rotacja X</label><input id="obj_rx" type="range" min="-180" max="180" step="1" value="0"></div>
+      <div class="row"><label>Rotacja Y</label><input id="obj_ry" type="range" min="-180" max="180" step="1" value="0"></div>
+      <div class="row"><label>Rotacja Z</label><input id="obj_rz" type="range" min="-180" max="180" step="1" value="0"></div>
+      <div class="row"><label>Skala</label><input id="obj_s" type="range" min="0.1" max="3" step="0.01" value="1"></div>
+    </div>
+
+    <!-- Szybkie przełączanie aktywnego panelu światła -->
+    <div class="section">
+      <h3>Transformacja sceny</h3>
+      <div class="row"><label>Pozycja X</label><input id="scene_px" type="range" min="-8" max="8" step="0.01" value="0"></div>
+      <div class="row"><label>Pozycja Y</label><input id="scene_py" type="range" min="-8" max="8" step="0.01" value="0"></div>
+      <div class="row"><label>Pozycja Z</label><input id="scene_pz" type="range" min="-8" max="8" step="0.01" value="0"></div>
+      <div class="row"><label>Rotacja X</label><input id="scene_rx" type="range" min="-180" max="180" step="1" value="0"></div>
+      <div class="row"><label>Rotacja Y</label><input id="scene_ry" type="range" min="-180" max="180" step="1" value="0"></div>
+      <div class="row"><label>Rotacja Z</label><input id="scene_rz" type="range" min="-180" max="180" step="1" value="0"></div>
+      <div class="row"><label>Skala</label><input id="scene_s" type="range" min="0.2" max="3" step="0.01" value="1"></div>
+    </div>
+
+    <div class="section">
+      <h3>Materiał</h3>
+      <div class="row"><label>Ambient</label><input type="color" id="matAmbient" value="#1a1a1a"></div>
+      <div class="row"><label>Diffuse</label><input type="color" id="matDiffuse" value="#33cc66"></div>
+      <div class="row"><label>Specular</label><input type="color" id="matSpecular" value="#e6e6e6"></div>
+      <div class="row"><label>Połysk</label><input type="range" id="matShiny" min="2" max="256" value="64"></div>
+      <div id="matShinyVal" class="small">64</div>
+      <div class="row">
+        <label>Tekstura</label>
+        <select id="texSelect">
+          <option value="none">Brak</option>
+          <option value="checker">Szachownica</option>
+          <option value="stripes">Paski</option>
+          <option value="gradient">Gradient</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Światła</h3>
+      <div class="row">
+        <label>Edycja</label>
+        <select id="lightEditorSelect">
+          <option value="0">Światło 1</option>
+          <option value="1">Światło 2</option>
+          <option value="2">Światło 3</option>
+        </select>
+      </div>
+      <div class="row"><label>L1 ON</label><input id="quick_l0_enabled" type="checkbox" checked></div>
+      <div class="row"><label>L2 ON</label><input id="quick_l1_enabled" type="checkbox"></div>
+      <div class="row"><label>L3 ON</label><input id="quick_l2_enabled" type="checkbox"></div>
+    </div>
+
+    <div class="section light-config active" id="lightSec0">
+      <h3>Światło 1</h3>
+      <div class="row"><label>Włączone</label><input id="l0_enabled" type="checkbox" checked></div>
+      <div class="row"><label>Typ</label><select id="l0_type"><option value="0">Kierunkowe</option><option value="1">Punktowe</option><option value="2">Reflektorowe</option></select></div>
+      <div class="row"><label>Pozycja X</label><input id="l0_px" type="range" min="-10" max="10" step="0.01" value="0"></div>
+      <div class="row"><label>Pozycja Y</label><input id="l0_py" type="range" min="-10" max="10" step="0.01" value="0"></div>
+      <div class="row"><label>Pozycja Z</label><input id="l0_pz" type="range" min="-10" max="10" step="0.01" value="0"></div>
+      <div class="row"><label>Kierunek X</label><input id="l0_dx" type="range" min="-1" max="1" step="0.01" value="-0.4"></div>
+      <div class="row"><label>Kierunek Y</label><input id="l0_dy" type="range" min="-1" max="1" step="0.01" value="-1"></div>
+      <div class="row"><label>Kierunek Z</label><input id="l0_dz" type="range" min="-1" max="1" step="0.01" value="-0.3"></div>
+      <div class="row"><label>Ambient</label><input id="l0_amb" type="color" value="#262626"></div>
+      <div class="row"><label>Diffuse</label><input id="l0_diff" type="color" value="#ffffff"></div>
+      <div class="row"><label>Specular</label><input id="l0_spec" type="color" value="#ffffff"></div>
+      <div class="row"><label>Att C</label><input id="l0_attc" type="range" min="0" max="2" step="0.01" value="1"></div>
+      <div class="row"><label>Att L</label><input id="l0_attl" type="range" min="0" max="1" step="0.01" value="0"></div>
+      <div class="row"><label>Att Q</label><input id="l0_attq" type="range" min="0" max="1" step="0.01" value="0"></div>
+    </div>
+
+    <div class="section light-config" id="lightSec1">
+      <h3>Światło 2</h3>
+      <div class="row"><label>Włączone</label><input id="l1_enabled" type="checkbox"></div>
+      <div class="row"><label>Typ</label><select id="l1_type"><option value="0">Kierunkowe</option><option value="1" selected>Punktowe</option><option value="2">Reflektorowe</option></select></div>
+      <div class="row"><label>Pozycja X</label><input id="l1_px" type="range" min="-10" max="10" step="0.01" value="2"></div>
+      <div class="row"><label>Pozycja Y</label><input id="l1_py" type="range" min="-10" max="10" step="0.01" value="2"></div>
+      <div class="row"><label>Pozycja Z</label><input id="l1_pz" type="range" min="-10" max="10" step="0.01" value="2"></div>
+      <div class="row"><label>Kierunek X</label><input id="l1_dx" type="range" min="-1" max="1" step="0.01" value="0"></div>
+      <div class="row"><label>Kierunek Y</label><input id="l1_dy" type="range" min="-1" max="1" step="0.01" value="-1"></div>
+      <div class="row"><label>Kierunek Z</label><input id="l1_dz" type="range" min="-1" max="1" step="0.01" value="0"></div>
+      <div class="row"><label>Ambient</label><input id="l1_amb" type="color" value="#000000"></div>
+      <div class="row"><label>Diffuse</label><input id="l1_diff" type="color" value="#ffffff"></div>
+      <div class="row"><label>Specular</label><input id="l1_spec" type="color" value="#ffffff"></div>
+      <div class="row"><label>Att C</label><input id="l1_attc" type="range" min="0" max="2" step="0.01" value="1"></div>
+      <div class="row"><label>Att L</label><input id="l1_attl" type="range" min="0" max="1" step="0.01" value="0.2"></div>
+      <div class="row"><label>Att Q</label><input id="l1_attq" type="range" min="0" max="1" step="0.01" value="0.05"></div>
+    </div>
+
+    <div class="section light-config" id="lightSec2">
+      <h3>Światło 3</h3>
+      <div class="row"><label>Włączone</label><input id="l2_enabled" type="checkbox"></div>
+      <div class="row"><label>Typ</label><select id="l2_type"><option value="0">Kierunkowe</option><option value="1">Punktowe</option><option value="2" selected>Reflektorowe</option></select></div>
+      <div class="row"><label>Pozycja X</label><input id="l2_px" type="range" min="-10" max="10" step="0.01" value="-2"></div>
+      <div class="row"><label>Pozycja Y</label><input id="l2_py" type="range" min="-10" max="10" step="0.01" value="3"></div>
+      <div class="row"><label>Pozycja Z</label><input id="l2_pz" type="range" min="-10" max="10" step="0.01" value="2"></div>
+      <div class="row"><label>Kierunek X</label><input id="l2_dx" type="range" min="-1" max="1" step="0.01" value="0"></div>
+      <div class="row"><label>Kierunek Y</label><input id="l2_dy" type="range" min="-1" max="1" step="0.01" value="-1"></div>
+      <div class="row"><label>Kierunek Z</label><input id="l2_dz" type="range" min="-1" max="1" step="0.01" value="0"></div>
+      <div class="row"><label>Ambient</label><input id="l2_amb" type="color" value="#000000"></div>
+      <div class="row"><label>Diffuse</label><input id="l2_diff" type="color" value="#ffffff"></div>
+      <div class="row"><label>Specular</label><input id="l2_spec" type="color" value="#ffffff"></div>
+      <div class="row"><label>Att C</label><input id="l2_attc" type="range" min="0" max="2" step="0.01" value="1"></div>
+      <div class="row"><label>Att L</label><input id="l2_attl" type="range" min="0" max="1" step="0.01" value="0.2"></div>
+      <div class="row"><label>Att Q</label><input id="l2_attq" type="range" min="0" max="1" step="0.01" value="0.08"></div>
+    </div>
+  </div>
+
+  <script src="./lib/gl-matrix-min.js"></script>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
